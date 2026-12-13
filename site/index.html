@@ -6,7 +6,7 @@
 <title>Periódicos</title>
 <meta name="description" content="Noticias de los temas elegidos, reunidas de varios periódicos y traducidas al español.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#6e4320">
+<meta name="theme-color" content="#b52f2b">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,11 +23,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-
 a{color:inherit}
 header,main,footer{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}
 header{padding-top:28px;padding-bottom:12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;border-bottom:3px solid var(--ink)}
-h1{font:600 clamp(36px,6vw,52px)/1.05 Spectral,Georgia,serif;margin:0;letter-spacing:-.01em}
+h1{font:600 clamp(36px,6vw,52px)/1.05 Spectral,Georgia,serif;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:12px}
+.logo{width:clamp(40px,6vw,56px);height:auto;background:#fff;border-radius:50%}
 #upd{color:var(--soft);font-size:14px}
 .dcha{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-#instalar{font:600 15px Inter,sans-serif;background:#6e4320;color:#fff;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
-#instalar:hover{background:#5a3514}
+#instalar{font:600 15px Inter,sans-serif;background:#b52f2b;color:#fff;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
+#instalar:hover{background:#962522}
 #ayuda-ios{flex-basis:100%;margin:4px 0 0;font-size:14px;color:var(--soft)}
 nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 nav .in{max-width:1240px;margin:0 auto;padding:8px clamp(16px,4vw,40px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -147,7 +148,7 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
 </head>
 <body>
 <header>
-  <h1>Periódicos</h1>
+  <h1><img class="logo" src="logo.png" alt="" width="56" height="56">Periódicos</h1>
   <div class="dcha"><span id="upd">Cargando noticias…</span>
   <button id="instalar" hidden>Instalar app</button></div>
   <p id="ayuda-ios" hidden>Para instalarla en el iPhone o iPad: pulsa Compartir y luego «Añadir a pantalla de inicio».</p>
