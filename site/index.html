@@ -34,6 +34,7 @@ nav .in{max-width:1240px;margin:0 auto;padding:8px clamp(16px,4vw,40px);display:
 #tabs{display:flex;gap:6px;overflow-x:auto;flex:1 1 300px}
 #tabs a{flex:none;text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:500;font-size:15px;min-height:44px;display:flex;align-items:center}
 #tabs a[aria-current]{background:var(--acc);color:#fff}
+#orden{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);min-height:44px;flex:none}
 #q{font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);min-height:44px;flex:0 1 260px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 main{padding-top:28px;padding-bottom:48px}
@@ -136,12 +137,17 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
 <nav id="barra"><div class="in">
   <a class="volver" href="#">← Estantería</a>
   <div id="tabs" role="tablist" aria-label="Temas"></div>
+  <select id="orden" aria-label="Ordenar noticias">
+    <option value="fecha">Más recientes</option>
+    <option value="primero">No leídas primero</option>
+    <option value="solo">Solo no leídas</option>
+  </select>
   <input id="q" type="search" placeholder="Buscar en este tema" aria-label="Buscar en este tema">
 </div></nav>
 <main id="lector">
   <div id="lead"></div>
   <div id="grid" class="grid"></div>
-  <p id="empty" hidden>No hay noticias que coincidan.</p>
+  <p id="empty" hidden>No hay noticias que mostrar.</p>
 </main>
 <footer>Noticias reunidas de varios periódicos y traducidas automáticamente al español. Cada titular enlaza a la noticia original.</footer>
 <script>
@@ -236,11 +242,14 @@ function pintar() {
   $('tabs').innerHTML = datos.temas.map(t =>
     `<a href="#${esc(t.id)}" role="tab"${t === tema ? ' aria-current="page" aria-selected="true"' : ''}>${esc(t.nombre)}</a>`).join('');
   const q = $('q').value.trim().toLowerCase();
-  const lista = tema.noticias.filter(n => !q || (n.titulo + ' ' + n.resumen + ' ' + n.fuente + ' ' + (n.titulo_original || '')).toLowerCase().includes(q));
-  // Portada: la primera noticia sin leer (mejor si tiene foto)
-  const noLeida = lista.findIndex(n => !esLeida(n));
-  const conImagen = lista.findIndex((n, i) => n.imagen && !esLeida(n) && i < noLeida + 5);
-  const iPortada = q ? -1 : (conImagen >= 0 ? conImagen : Math.max(noLeida, 0));
+  const orden = $('orden').value;
+  let lista = tema.noticias.filter(n => !q || (n.titulo + ' ' + n.resumen + ' ' + n.fuente + ' ' + (n.titulo_original || '')).toLowerCase().includes(q));
+  if (orden === 'solo') lista = lista.filter(n => !esLeida(n));
+  if (orden === 'primero') lista = [...lista.filter(n => !esLeida(n)), ...lista.filter(esLeida)];
+  // Portada: la primera de la lista con foto (entre las 5 primeras). No depende de lo leído,
+  // así el orden no cambia al volver de una noticia.
+  const conImagen = lista.findIndex((n, i) => n.imagen && i < 5);
+  const iPortada = q ? -1 : (conImagen >= 0 ? conImagen : 0);
   $('lead').innerHTML = iPortada >= 0 && lista[iPortada] ? portada(lista[iPortada]) : '';
   $('grid').innerHTML = lista.filter((_, i) => i !== iPortada).map(tarjeta).join('');
   $('empty').hidden = lista.length > 0;
@@ -248,6 +257,11 @@ function pintar() {
 }
 
 $('q').addEventListener('input', pintar);
+try { const o = localStorage.getItem('periodicos.orden'); if (o) $('orden').value = o; } catch (e) {}
+$('orden').addEventListener('change', () => {
+  try { localStorage.setItem('periodicos.orden', $('orden').value); } catch (e) {}
+  pintar();
+});
 
 // Al abrir una noticia se apunta como leída; se ve marcada al volver a la web
 $('lector').addEventListener('click', e => {
