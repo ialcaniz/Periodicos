@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;800&family=UnifrakturMaguntia&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;800&family=UnifrakturMaguntia&family=Abril+Fatface&family=IM+Fell+English+SC&family=Pirata+One&family=Bodoni+Moda:ital,opsz,wght@1,6..96,800&family=Old+Standard+TT:wght@700&family=Rye&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--soft:light-dark(#5d5a66,#a5a3b4);--line:light-dark(#e3e2ea,#262838);--acc:light-dark(#1d2bd8,#8c95ff);--chip:light-dark(#eef0ff,#1b1e3a)}
 *{box-sizing:border-box;min-width:0}
@@ -100,6 +100,7 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
 .diario{width:100%;aspect-ratio:3/4.3;color:#1b1814;text-decoration:none;padding:10px 12px 0;
  background:linear-gradient(var(--og,90deg),#0000 0%,#ffffff30 10%,#00000020 27%,#ffffff26 46%,#0000001c 66%,#ffffff22 84%,#00000018 100%),linear-gradient(90deg,#0000001c,#0000 7%,#0000 88%,#00000024),radial-gradient(120% 80% at 30% 20%,#ffffff30,#0000 60%),linear-gradient(#0000 70%,#a07a3a1a),url(papel.jpg) 0 0/256px,#f1ecde;
  display:flex;flex-direction:column;overflow:hidden;position:relative;hyphens:auto;}
+.diario > *:not(.cols){flex:none}
 .diario::after{content:"";position:absolute;inset:0;background:var(--arr) 0 0/100% 100%;mix-blend-mode:overlay;opacity:.9;pointer-events:none;z-index:3}
 .diario::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 49%,#00000014 50%,#ffffff40 50.6%,#0000 52%);pointer-events:none;z-index:2}
 .diario .orejas{display:flex;justify-content:space-between;align-items:center;font:600 7px/1.2 Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#3a352e}
@@ -204,6 +205,15 @@ const portada = n => `<article class="lead${esLeida(n) ? ' leida' : ''}">${n.ima
 
 const EDITAR = 'https://github.com/ialcaniz/Periodicos/edit/main/temas.yml';
 const GIROS = ['-3deg','2deg','-1.5deg','3deg','-2.5deg','1deg'];
+const CABECERAS = [
+  "400 30px/1 UnifrakturMaguntia,serif",
+  "400 29px/1 'Abril Fatface',serif",
+  "400 27px/1.05 'IM Fell English SC',serif",
+  "400 31px/1 'Pirata One',serif",
+  "italic 800 28px/1 'Bodoni Moda',serif",
+  "700 26px/1.05 'Old Standard TT',serif",
+  "400 25px/1.05 Rye,serif"
+];
 const LADEO = ['-9deg','7deg','-5deg','10deg','-7deg','6deg'];
 
 function temaActual() {
@@ -222,7 +232,7 @@ const diario = (t, i) => {
   const foto = principal && principal.imagen;
   return `<div class="hueco" style="--bx:${-i * 317}px"><a class="pila" href="#${esc(t.id)}" style="--r:${GIROS[i % GIROS.length]};--ry:${LADEO[i % LADEO.length]}" aria-label="Abrir ${esc(t.nombre)}, ${sinLeer} noticias sin leer"><div class="diario onda-${i % 3}" style="--arr:url(arrugas-${i % 3}.png);--og:${[88, 94, 84][i % 3]}deg">
     <div class="orejas"><span>Edición en español</span><span>${sinLeer ? `${sinLeer} sin leer` : 'Todo leído'}</span></div>
-    <div class="cab">${esc(t.nombre)}</div>
+    <div class="cab" style="font:${CABECERAS[i % CABECERAS.length]}">${esc(t.nombre)}</div>
     <div class="linea"><span>Año I · Nº ${numero}</span><span>${esc(fecha)}</span></div>
     ${principal ? `
       <div class="antetitulo">${esc(principal.fuente)}</div>
