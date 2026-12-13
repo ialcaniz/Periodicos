@@ -152,8 +152,7 @@ class Traductor:
         for t in textos:
             origen = pistas.get(t) or "en"
             if origen == "es":
-                out.append((t, "es"))
-                continue
+                origen = "en"
             url = ("https://api.mymemory.translated.net/get?q=" + urllib.parse.quote(t[:480])
                    + "&langpair=" + urllib.parse.quote(f"{origen}|es"))
             res = json.loads(descargar(url))
@@ -174,7 +173,10 @@ class Traductor:
     def lote(self, textos, pistas=None):
         """Traduce varios textos. Devuelve {texto: (traducción, idioma)}."""
         pistas = pistas or {}
-        pendientes = [t for t in dict.fromkeys(textos) if t and t not in self.cache]
+        def valida(t):
+            r = self.cache.get(t)
+            return r and not (r[0] == t and idioma_probable(t) == "en")
+        pendientes = [t for t in dict.fromkeys(textos) if t and not valida(t)]
         for i in range(0, len(pendientes), self.LOTE):
             trozo = pendientes[i:i + self.LOTE]
             for servicio in self.servicios:
@@ -204,23 +206,53 @@ class Traductor:
             self.cache_path.write_text(json.dumps(dict(items), ensure_ascii=False), "utf-8")
 
 
+ES = set("el la los las de del y que en un una por para con se su sus es al lo como más sobre tras ya sin entre".split())
+EN = set("the of and to in a is for on with that by from at as its new how what are be has after this will you your why".split())
+
+
+def idioma_probable(texto, por_defecto=None):
+    """Distingue español e inglés por palabras frecuentes (las fuentes no siempre
+    dicen bien su idioma: Google Noticias en español trae titulares en inglés)."""
+    palabras = re.findall(r"[a-záéíóúñü]+", (texto or "").lower())
+    es = sum(p in ES for p in palabras) + 2 * bool(re.search(r"[áéíóúñ¿¡]", texto or ""))
+    en = sum(p in EN for p in palabras)
+    if en > es:
+        return "en"
+    if es > en:
+        return "es"
+    return por_defecto
+
+
 def traducir_todas(noticias, traductor):
-    textos = [n["titulo"] for n in noticias] + [n["resumen"] for n in noticias if n["resumen"]]
-    pistas = {}
     for n in noticias:
-        pistas[n["titulo"]] = pistas[n["resumen"]] = n.get("idioma_fuente")
+        n["idioma_fuente"] = idioma_probable(n["titulo"] + " " + n["resumen"], n.get("idioma_fuente"))
+    pendientes = [n for n in noticias if n["idioma_fuente"] != "es"]
+    textos = [n["titulo"] for n in pendientes] + [n["resumen"] for n in pendientes if n["resumen"]]
+    pistas = {}
+    for n in pendientes:
+        pistas[n["titulo"]] = pistas[n["resumen"]] = n["idioma_fuente"]
     trad = traductor.lote(textos, pistas)
     for n in noticias:
-        titulo, idioma = trad[n["titulo"]]
-        idioma = idioma or n.pop("idioma_fuente", None)
-        n.pop("idioma_fuente", None)
-        n["idioma"] = idioma or "?"
-        if idioma and idioma != "es":
-            n["titulo_original"] = n["titulo"]
-            n["titulo"] = titulo
-            if n["resumen"]:
-                n["resumen"] = trad[n["resumen"]][0]
+        fuente = n.pop("idioma_fuente", None)
+        if fuente == "es":
+            n["idioma"] = "es"
+            continue
+        titulo, idioma = trad.get(n["titulo"], (n["titulo"], None))
+        if idioma == "es" or titulo == n["titulo"]:
+            # Ya estaba en español, o no se pudo traducir (se reintentará en la próxima)
+            n["idioma"] = idioma if idioma == "es" else "?"
+            continue
+        n["idioma"] = idioma or fuente or "?"
+        n["titulo_original"] = n["titulo"]
+        n["titulo"] = titulo
+        if n["resumen"]:
+            n["resumen"] = trad.get(n["resumen"], (n["resumen"], None))[0]
     return noticias
+
+
+def sin_traducir(noticias):
+    """Noticias guardadas de antes que siguen en otro idioma."""
+    return [n for n in noticias if not n.get("titulo_original") and idioma_probable(n["titulo"], "es") != "es"]
 
 
 # ---------- Montaje ----------
@@ -319,6 +351,7 @@ def main():
         log(f"Tema: {tema['nombre']}")
         t = construir_tema(tema, traductor=traductor)
         t["noticias"] = mezclar(t["noticias"], previas.get(tema["id"], []))
+        traducir_todas(sin_traducir(t["noticias"]), traductor)
         temas.append(t)
     traductor.guardar()
     log(f"Traducción: {traductor.fallos} textos sin traducir")
