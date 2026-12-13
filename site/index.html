@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Periódicos</title>
 <meta name="description" content="Noticias de los temas elegidos, reunidas de varios periódicos y traducidas al español.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#6e4320">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Periódicos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;800&family=UnifrakturMaguntia&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -17,6 +25,10 @@ header,main,footer{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,
 header{padding-top:28px;padding-bottom:12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;border-bottom:3px solid var(--ink)}
 h1{font:600 clamp(36px,6vw,52px)/1.05 Spectral,Georgia,serif;margin:0;letter-spacing:-.01em}
 #upd{color:var(--soft);font-size:14px}
+.dcha{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#instalar{font:600 15px Inter,sans-serif;background:#6e4320;color:#fff;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
+#instalar:hover{background:#5a3514}
+#ayuda-ios{flex-basis:100%;margin:4px 0 0;font-size:14px;color:var(--soft)}
 nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 nav .in{max-width:1240px;margin:0 auto;padding:8px clamp(16px,4vw,40px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #tabs{display:flex;gap:6px;overflow-x:auto;flex:1 1 300px}
@@ -81,7 +93,9 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
 <body>
 <header>
   <h1>Periódicos</h1>
-  <span id="upd">Cargando noticias…</span>
+  <div class="dcha"><span id="upd">Cargando noticias…</span>
+  <button id="instalar" hidden>Instalar app</button></div>
+  <p id="ayuda-ios" hidden>Para instalarla en el iPhone o iPad: pulsa Compartir y luego «Añadir a pantalla de inicio».</p>
 </header>
 <section id="estante" hidden><div class="in">
   <h2>Tu estantería</h2>
@@ -176,6 +190,22 @@ function pintar() {
 
 $('q').addEventListener('input', pintar);
 addEventListener('hashchange', () => { $('q').value = ''; pintar(); scrollTo(0, 0); });
+
+// App instalable
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+let aviso = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; $('instalar').hidden = false; });
+addEventListener('appinstalled', () => { $('instalar').hidden = true; });
+$('instalar').addEventListener('click', async () => {
+  if (!aviso) return;
+  aviso.prompt(); await aviso.userChoice.catch(() => {}); aviso = null;
+  $('instalar').hidden = true;
+});
+const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (!instalada && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
+  $('instalar').hidden = false;
+  $('instalar').onclick = () => { $('ayuda-ios').hidden = !$('ayuda-ios').hidden; };
+}
 
 fetch('noticias.json', {cache: 'no-cache'})
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })

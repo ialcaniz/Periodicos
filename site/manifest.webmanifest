@@ -1,0 +1,16 @@
+{
+  "name": "Periódicos",
+  "short_name": "Periódicos",
+  "description": "Noticias de tus temas, reunidas de varios periódicos y traducidas al español.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9dcc6",
+  "theme_color": "#6e4320",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
