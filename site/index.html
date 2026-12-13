@@ -90,10 +90,14 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
  box-shadow:0 12px 14px -6px #000000a0}
 .hueco > *{position:relative;z-index:1;margin-bottom:6px}
 .hueco:last-child::after,.hueco::after{content:none}
-.diario{width:min(272px,100%);aspect-ratio:3/4.3;color:#1b1814;text-decoration:none;padding:10px 12px 0;border-radius:1px;
- background:linear-gradient(90deg,#00000014,#0000 6%,#0000 94%,#0000001a),linear-gradient(#0000 70%,#a07a3a14),url(papel.jpg) 0 0/256px,#f1ecde;
- box-shadow:0 1px 0 #00000022,6px 8px 18px #00000050,inset 0 0 0 1px #00000010;transform-origin:50% 100%;transform:rotate(var(--r,-3deg));
+.diario{width:min(272px,100%);aspect-ratio:3/4.3;color:#1b1814;text-decoration:none;padding:10px 12px 0;
+ border-radius:2px 6px 3px 2px / 2px 3px 7px 2px;
+ background:linear-gradient(90deg,#0000001c,#0000 7%,#0000 88%,#00000024),radial-gradient(120% 80% at 30% 20%,#ffffff30,#0000 60%),linear-gradient(#0000 70%,#a07a3a1a),url(papel.jpg) 0 0/256px,#f1ecde;
+ box-shadow:1px 1px 0 #e6dfcd,2px 2px 0 #d8d0bc,3px 2px 0 #e9e3d3,4px 3px 0 #d2cab5,5px 4px 0 #e3dcca,6px 4px 0 #cdc4ae,7px 5px 0 #e0d9c6,8px 6px 0 #c4bba4,9px 6px 0 #a89f88,
+  14px 16px 22px #00000060,3px 4px 6px #00000040;
+ transform-origin:50% 100%;transform:perspective(900px) rotateY(var(--ry,-8deg)) rotate(var(--r,-3deg));
  display:flex;flex-direction:column;overflow:hidden;position:relative;hyphens:auto}
+.diario::after{content:"";position:absolute;inset:0;background:var(--arr) 0 0/100% 100%;mix-blend-mode:overlay;opacity:.9;pointer-events:none;z-index:3}
 .diario::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 49%,#00000014 50%,#ffffff40 50.6%,#0000 52%);pointer-events:none;z-index:2}
 .diario .orejas{display:flex;justify-content:space-between;align-items:center;font:600 7px/1.2 Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#3a352e}
 .diario .orejas span{max-width:28%;border:1px solid #1b1814;padding:2px 3px;text-align:center}
@@ -113,7 +117,7 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
 .diario .cols i{font:normal 400 6.3px/1.3 Spectral,Georgia,serif;text-align:justify;display:block;color:#2e2a25}
 .diario .cols .rell{height:400px;background:repeating-linear-gradient(#0000 0 3px,#1b181455 3px 4px,#0000 4px 8.2px)}
 @media(prefers-reduced-motion:no-preference){.diario{transition:transform .25s ease,box-shadow .25s}}
-.diario:hover,.diario:focus-visible{transform:rotate(0) translateY(-10px);box-shadow:0 1px 0 #00000022,10px 18px 30px #00000050}
+.diario:hover,.diario:focus-visible{transform:perspective(900px) rotateY(-2deg) rotate(0) translateY(-10px)}
 .nuevo{display:grid;place-items:center;width:min(272px,100%);aspect-ratio:3/4.3;border:2px dashed #f3e2c8aa;color:#f8ecd9;text-shadow:0 1px 2px #0008;text-decoration:none;text-align:center;padding:16px;border-radius:4px;font-weight:500}
 .nuevo:hover{background:#ffffff22}
 .volver{flex:none;text-decoration:none;font-weight:500;padding:10px 12px;min-height:44px;display:flex;align-items:center;color:var(--acc)}
@@ -198,6 +202,7 @@ const portada = n => `<article class="lead${esLeida(n) ? ' leida' : ''}">${n.ima
 
 const EDITAR = 'https://github.com/ialcaniz/Periodicos/edit/main/temas.yml';
 const GIROS = ['-3deg','2deg','-1.5deg','3deg','-2.5deg','1deg'];
+const LADEO = ['-9deg','7deg','-5deg','10deg','-7deg','6deg'];
 
 function temaActual() {
   const id = location.hash.slice(1);
@@ -213,7 +218,7 @@ const diario = (t, i) => {
   const principal = orden.find((x, j) => x.imagen && j < 4) || orden[0];
   const resto = orden.filter(x => x !== principal).slice(0, 6);
   const foto = principal && principal.imagen;
-  return `<div class="hueco" style="--bx:${-i * 317}px"><a class="diario" href="#${esc(t.id)}" style="--r:${GIROS[i % GIROS.length]}" aria-label="Abrir ${esc(t.nombre)}, ${sinLeer} noticias sin leer">
+  return `<div class="hueco" style="--bx:${-i * 317}px"><a class="diario" href="#${esc(t.id)}" style="--r:${GIROS[i % GIROS.length]};--ry:${LADEO[i % LADEO.length]};--arr:url(arrugas-${i % 3}.png)" aria-label="Abrir ${esc(t.nombre)}, ${sinLeer} noticias sin leer">
     <div class="orejas"><span>Edición en español</span><span>${sinLeer ? `${sinLeer} sin leer` : 'Todo leído'}</span></div>
     <div class="cab">${esc(t.nombre)}</div>
     <div class="linea"><span>Año I · Nº ${numero}</span><span>${esc(fecha)}</span></div>
