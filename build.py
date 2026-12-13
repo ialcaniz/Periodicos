@@ -273,14 +273,42 @@ def construir_tema(tema, leer=leer_fuente, traductor=None, log=log):
     return {"id": tema["id"], "nombre": tema["nombre"], "noticias": unicas}
 
 
+def anteriores():
+    """Noticias de la última publicación, para no perderlas si una fuente falla."""
+    url = os.environ.get("SITIO_URL")
+    if not url:
+        return {}
+    try:
+        datos = json.loads(descargar(url.rstrip("/") + "/noticias.json"))
+        return {t["id"]: t["noticias"] for t in datos.get("temas", [])}
+    except Exception as ex:
+        log(f"  ! sin noticias anteriores: {ex}")
+        return {}
+
+
+def mezclar(nuevas, viejas, dias=30):
+    """Añade a las nuevas las anteriores que ya no aparecen, si son recientes."""
+    limite = datetime.fromtimestamp(time.time() - dias * 86400, timezone.utc).isoformat()
+    vistas = {n["enlace"] for n in nuevas} | {clave(n["titulo"]) for n in nuevas}
+    for n in viejas:
+        if n["enlace"] in vistas or clave(n["titulo"]) in vistas or (n.get("fecha") or "") < limite:
+            continue
+        nuevas.append(n)
+    nuevas.sort(key=lambda n: n.get("fecha") or "", reverse=True)
+    return nuevas[:MAX_POR_TEMA]
+
+
 def main():
     salida = Path(sys.argv[1] if len(sys.argv) > 1 else RAIZ / "site")
     config = yaml.safe_load((RAIZ / "temas.yml").read_text(encoding="utf-8"))
     traductor = Traductor(cache_path=RAIZ / ".cache" / "traducciones.json")
+    previas = anteriores()
     temas = []
     for tema in config["temas"]:
         log(f"Tema: {tema['nombre']}")
-        temas.append(construir_tema(tema, traductor=traductor))
+        t = construir_tema(tema, traductor=traductor)
+        t["noticias"] = mezclar(t["noticias"], previas.get(tema["id"], []))
+        temas.append(t)
     traductor.guardar()
     log(f"Traducción: {traductor.fallos} textos sin traducir")
     datos = {"actualizado": datetime.now(timezone.utc).isoformat(), "temas": temas}

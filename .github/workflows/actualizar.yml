@@ -38,6 +38,7 @@ jobs:
       - run: python build.py site
         env:
           DEEPL_KEY: ${{ secrets.DEEPL_KEY }}   # opcional
+          SITIO_URL: https://ialcaniz.github.io/Periodicos
       - uses: actions/cache/save@v4
         if: always()
         with:

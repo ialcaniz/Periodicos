@@ -100,5 +100,14 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(tr2("Older news"), ("Noticias antiguas", "en"))
 
 
+    def test_mezclar_conserva_anteriores(self):
+        nuevas = [{"titulo": "A", "enlace": "a", "fecha": "2099-01-02"}]
+        viejas = [{"titulo": "A", "enlace": "a", "fecha": "2099-01-02"},
+                  {"titulo": "B", "enlace": "b", "fecha": "2099-01-01"},
+                  {"titulo": "C", "enlace": "c", "fecha": "2000-01-01"}]
+        r = build.mezclar(nuevas, viejas)
+        self.assertEqual([n["enlace"] for n in r], ["a", "b"])
+
+
 if __name__ == "__main__":
     unittest.main()
