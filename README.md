@@ -23,7 +23,7 @@ Edita [`temas.yml`](temas.yml) desde GitHub (icono del lápiz) y guarda. La web 
 ## Cómo funciona
 
 `build.py` lee las fuentes de cada tema, quita duplicados, traduce al español lo que venga en otro idioma
-(servicio gratuito de Google Translate) y genera `site/noticias.json`, que lee `site/index.html`.
+(traductores gratuitos de Microsoft y Google, con caché) y genera `site/noticias.json`, que lee `site/index.html`.
 
 Para actualizar a mano: pestaña **Actions** → **Actualizar noticias** → **Run workflow**.
 

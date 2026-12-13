@@ -1,2 +1,3 @@
 site/noticias.json
 __pycache__/
+.cache/

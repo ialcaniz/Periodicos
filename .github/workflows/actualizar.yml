@@ -30,7 +30,17 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: traducciones-${{ github.run_id }}
+          restore-keys: traducciones-
       - run: python build.py site
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .cache
+          key: traducciones-${{ github.run_id }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -27,12 +27,8 @@ DICC = {"Crew Prepares for Spacewalk": "La tripulación se prepara para una cami
         "Older news": "Noticias antiguas"}
 
 
-def falso_google(url):
-    import urllib.parse
-    q = urllib.parse.unquote(url.split("q=", 1)[1])
-    if q in DICC:
-        return [[[DICC[q], q]], None, "en"]
-    return [[[q, q]], None, "es"]
+def falso(textos):
+    return [(DICC[t], "en") if t in DICC else (t, "es") for t in textos]
 
 
 class Pruebas(unittest.TestCase):
@@ -58,7 +54,7 @@ class Pruebas(unittest.TestCase):
                                      feeds["G"] if url != "https://x.test/feed" else RSS)
 
         tema = {"id": "iss", "nombre": "ISS", "fuentes": ["https://x.test/feed"], "buscar": ["iss"]}
-        tr = build.Traductor(pedir=falso_google)
+        tr = build.Traductor(servicios=[falso])
         t = build.construir_tema(tema, leer=leer, traductor=tr, log=lambda *a: None)
         titulos = [n["titulo"] for n in t["noticias"]]
         self.assertEqual(titulos[0], "La ISS recibe una nave de carga")
@@ -73,14 +69,35 @@ class Pruebas(unittest.TestCase):
     def test_filtro(self):
         tema = {"id": "x", "nombre": "X", "fuentes": ["https://x.test/feed"], "filtro": ["spacewalk"]}
         t = build.construir_tema(tema, leer=lambda u: build.leer_fuente(u, RSS),
-                                 traductor=build.Traductor(pedir=falso_google), log=lambda *a: None)
+                                 traductor=build.Traductor(servicios=[falso]), log=lambda *a: None)
         self.assertEqual(len(t["noticias"]), 1)
 
     def test_traduccion_falla_deja_original(self):
-        def roto(url):
+        def roto(textos):
             raise OSError("sin red")
-        tr = build.Traductor(pedir=roto)
+        tr = build.Traductor(servicios=[roto])
         self.assertEqual(tr("Hello"), ("Hello", None))
+        self.assertEqual(tr.fallos, 1)
+
+    def test_usa_segundo_servicio_y_cache(self):
+        import tempfile
+        llamadas = []
+
+        def roto(textos):
+            raise OSError("429")
+
+        def bueno(textos):
+            llamadas.append(len(textos))
+            return falso(textos)
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "c.json"
+            tr = build.Traductor(servicios=[roto, bueno], cache_path=ruta)
+            r = tr.lote(["Older news", "Older news", "Hola"])
+            self.assertEqual(r["Older news"], ("Noticias antiguas", "en"))
+            self.assertEqual(llamadas, [2])
+            tr.guardar()
+            tr2 = build.Traductor(servicios=[], cache_path=ruta)
+            self.assertEqual(tr2("Older news"), ("Noticias antiguas", "en"))
 
 
 if __name__ == "__main__":

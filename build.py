@@ -107,43 +107,91 @@ def leer_fuente(url, contenido=None):
 # ---------- Traducción ----------
 
 class Traductor:
-    """Traduce al español con el servicio gratuito de Google Translate.
-    Si falla, deja el texto original."""
+    """Traduce al español. Usa primero el traductor gratuito de Microsoft (el de Edge),
+    que acepta lotes, y si falla el de Google. Guarda una caché para no repetir
+    traducciones entre ejecuciones. Si todo falla, deja el texto original."""
 
-    URL = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q="
+    MS_AUTH = "https://edge.microsoft.com/translate/auth"
+    MS_URL = "https://api-edge.cognitive.microsofttranslator.com/translate?to=es&api-version=3.0"
+    G_URL = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q="
+    LOTE = 40
 
-    def __init__(self, pedir=None):
-        self.pedir = pedir or (lambda url: json.loads(descargar(url)))
+    def __init__(self, servicios=None, cache_path=None):
+        self.cache_path = Path(cache_path) if cache_path else None
         self.cache = {}
+        if self.cache_path and self.cache_path.exists():
+            try:
+                self.cache = {k: tuple(v) for k, v in json.loads(self.cache_path.read_text("utf-8")).items()}
+            except Exception:
+                self.cache = {}
+        self.servicios = servicios if servicios is not None else [self._microsoft, self._google]
+        self._token = None
+        self.fallos = 0
 
-    def __call__(self, texto):
-        """Devuelve (traducción, idioma_original)."""
-        if not texto:
-            return texto, None
-        if texto in self.cache:
-            return self.cache[texto]
-        try:
-            res = self.pedir(self.URL + urllib.parse.quote(texto[:4500]))
-            trad = "".join(p[0] for p in res[0] if p and p[0])
-            idioma = res[2] if len(res) > 2 else None
-            out = (trad or texto, idioma)
-            time.sleep(0.15)
-        except Exception as ex:  # red, límite de uso, formato inesperado
-            log(f"  ! no se pudo traducir: {ex}")
-            out = (texto, None)
-        self.cache[texto] = out
+    # Cada servicio recibe una lista de textos y devuelve [(traducción, idioma), ...]
+    def _microsoft(self, textos):
+        if not self._token:
+            self._token = descargar(self.MS_AUTH).decode().strip()
+        cuerpo = json.dumps([{"Text": t[:4000]} for t in textos]).encode()
+        req = urllib.request.Request(self.MS_URL, data=cuerpo, headers={
+            "Authorization": "Bearer " + self._token,
+            "Content-Type": "application/json", "User-Agent": AGENTE})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.loads(r.read())
+        return [(x["translations"][0]["text"], x.get("detectedLanguage", {}).get("language")) for x in res]
+
+    def _google(self, textos):
+        out = []
+        for t in textos:
+            res = json.loads(descargar(self.G_URL + urllib.parse.quote(t[:4500])))
+            out.append(("".join(p[0] for p in res[0] if p and p[0]) or t, res[2] if len(res) > 2 else None))
+            time.sleep(0.2)
         return out
 
+    def lote(self, textos):
+        """Traduce varios textos. Devuelve {texto: (traducción, idioma)}."""
+        pendientes = [t for t in dict.fromkeys(textos) if t and t not in self.cache]
+        for i in range(0, len(pendientes), self.LOTE):
+            trozo = pendientes[i:i + self.LOTE]
+            for servicio in self.servicios:
+                try:
+                    res = servicio(trozo)
+                    if len(res) != len(trozo):
+                        raise ValueError("respuesta incompleta")
+                    for t, r in zip(trozo, res):
+                        self.cache[t] = (r[0] or t, r[1])
+                    break
+                except Exception as ex:
+                    log(f"  ! {getattr(servicio, '__name__', 'traductor')}: {ex}")
+            else:
+                self.fallos += len(trozo)
+        return {t: self.cache.get(t, (t, None)) for t in textos if t}
 
-def traducir(noticia, traductor):
-    titulo, idioma = traductor(noticia["titulo"])
-    noticia["idioma"] = idioma or "?"
-    if idioma and idioma != "es":
-        noticia["titulo_original"] = noticia["titulo"]
-        noticia["titulo"] = titulo
-        if noticia["resumen"]:
-            noticia["resumen"] = traductor(noticia["resumen"])[0]
-    return noticia
+    def __call__(self, texto):
+        if not texto:
+            return texto, None
+        return self.lote([texto])[texto]
+
+    def guardar(self):
+        if self.cache_path:
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+            # Solo las más recientes, para que la caché no crezca sin límite
+            items = list(self.cache.items())[-5000:]
+            self.cache_path.write_text(json.dumps(dict(items), ensure_ascii=False), "utf-8")
+
+
+def traducir_todas(noticias, traductor):
+    textos = [n["titulo"] for n in noticias] + [n["resumen"] for n in noticias if n["resumen"]]
+    trad = traductor.lote(textos)
+    for n in noticias:
+        titulo, idioma = trad[n["titulo"]]
+        n["idioma"] = idioma or "?"
+        if idioma and idioma != "es":
+            n["titulo_original"] = n["titulo"]
+            n["titulo"] = titulo
+            if n["resumen"]:
+                n["resumen"] = trad[n["resumen"]][0]
+    return noticias
 
 
 # ---------- Montaje ----------
@@ -178,8 +226,7 @@ def construir_tema(tema, leer=leer_fuente, traductor=None, log=log):
 
     noticias.sort(key=lambda n: n["fecha"] or "", reverse=True)
     noticias = noticias[:MAX_POR_TEMA]
-    for n in noticias:
-        traducir(n, traductor)
+    traducir_todas(noticias, traductor)
 
     # Tras traducir, quita duplicados (la misma noticia en español e inglés)
     vistas, unicas = set(), []
@@ -194,11 +241,13 @@ def construir_tema(tema, leer=leer_fuente, traductor=None, log=log):
 def main():
     salida = Path(sys.argv[1] if len(sys.argv) > 1 else RAIZ / "site")
     config = yaml.safe_load((RAIZ / "temas.yml").read_text(encoding="utf-8"))
-    traductor = Traductor()
+    traductor = Traductor(cache_path=RAIZ / ".cache" / "traducciones.json")
     temas = []
     for tema in config["temas"]:
         log(f"Tema: {tema['nombre']}")
         temas.append(construir_tema(tema, traductor=traductor))
+    traductor.guardar()
+    log(f"Traducción: {traductor.fallos} textos sin traducir")
     datos = {"actualizado": datetime.now(timezone.utc).isoformat(), "temas": temas}
     salida.mkdir(parents=True, exist_ok=True)
     (salida / "noticias.json").write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
