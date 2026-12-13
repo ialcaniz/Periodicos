@@ -35,8 +35,13 @@ def relieve(semilla):
     gy, gx = np.gradient(h)
     luz = np.array([-0.6, -0.8])  # luz desde arriba a la izquierda
     sombra = (gx * luz[0] + gy * luz[1]) * 1500
-    v = np.clip(128 + sombra, 0, 255).astype(np.uint8)
-    return Image.fromarray(v, "L")
+    # RGBA sin fusión: blanco translúcido en las luces, negro translúcido en las sombras
+    # (mix-blend-mode es muy lento al desplazar en el móvil)
+    luz_ = np.clip(sombra, 0, None)
+    som_ = np.clip(-sombra, 0, None)
+    color = np.where(sombra >= 0, 255, 0).astype(np.uint8)
+    alfa = np.clip(np.where(sombra >= 0, luz_ * 0.55, som_ * 0.7), 0, 200).astype(np.uint8)
+    return Image.fromarray(np.dstack([color, color, color, alfa]), "RGBA")
 
 
 for i in range(3):
