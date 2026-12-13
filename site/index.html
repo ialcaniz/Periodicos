@@ -46,6 +46,12 @@ article h3{font:600 21px/1.2 Spectral,Georgia,serif;margin:6px 0 8px}
 article a{text-decoration:none}
 article a:hover h2,article a:hover h3{color:var(--acc)}
 article p{margin:0;color:var(--soft);font-size:15px}
+article.leida{opacity:.55}
+article.leida img{filter:grayscale(.8)}
+article.leida:hover{opacity:.85}
+.leidab{font:500 12px Inter,sans-serif;background:var(--chip);color:var(--soft);border:0;border-radius:4px;padding:2px 8px;cursor:pointer;min-height:24px}
+.leidab:hover{color:var(--acc)}
+.noleer{font:500 13px Inter,sans-serif;background:none;border:0;color:var(--acc);padding:8px 0;cursor:pointer;min-height:32px}
 article .thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:8px;background:var(--chip)}
 .meta{font-size:13px;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .meta b{color:var(--ink);font-weight:600}
@@ -144,20 +150,33 @@ const hace = iso => {
   return new Date(iso).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'});
 };
 
+// Noticias leídas (se guardan en este navegador)
+const CLAVE_LEIDAS = 'periodicos.leidas';
+let leidas = {};
+try { leidas = JSON.parse(localStorage.getItem(CLAVE_LEIDAS)) || {}; } catch (e) {}
+const guardarLeidas = () => {
+  const limite = Date.now() - 60 * 864e5;  // olvida las de hace más de 60 días
+  for (const k in leidas) if (leidas[k] < limite) delete leidas[k];
+  try { localStorage.setItem(CLAVE_LEIDAS, JSON.stringify(leidas)); } catch (e) {}
+};
+const esLeida = n => !!leidas[n.enlace];
+let pendientePintar = false;
+
 const meta = n => `<div class="meta"><b>${esc(n.fuente)}</b><span>${esc(hace(n.fecha))}</span>${
+  esLeida(n) ? '<span class="leidab">✓ Leída</span>' : ''}${
   n.idioma && n.idioma !== 'es' && n.idioma !== '?' ? `<span class="tr">Traducido del ${esc(IDIOMAS[n.idioma] || n.idioma)}</span>` : ''}</div>`;
 
 const img = (src, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 
-const tarjeta = n => `<article><a href="${esc(n.enlace)}" target="_blank" rel="noopener">
+const tarjeta = n => `<article${esLeida(n) ? ' class="leida"' : ''}><a href="${esc(n.enlace)}" target="_blank" rel="noopener">
   ${img(n.imagen, 'thumb')}${meta(n)}<h3>${esc(n.titulo)}</h3>
   ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
-  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}</article>`;
+  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</article>`;
 
-const portada = n => `<article class="lead">${n.imagen ? img(n.imagen, '') : ''}
+const portada = n => `<article class="lead${esLeida(n) ? ' leida' : ''}">${n.imagen ? img(n.imagen, '') : ''}
   <div${n.imagen ? '' : ' style="grid-column:1/-1"'}><a href="${esc(n.enlace)}" target="_blank" rel="noopener">${meta(n)}<h2>${esc(n.titulo)}</h2>
   ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
-  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}</div></article>`;
+  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</div></article>`;
 
 const EDITAR = 'https://github.com/ialcaniz/Periodicos/edit/main/temas.yml';
 const GIROS = ['-3deg','2deg','-1.5deg','3deg','-2.5deg','1deg'];
@@ -172,7 +191,7 @@ const diario = (t, i) => {
   const fecha = new Date(datos.actualizado).toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long'});
   return `<div class="hueco" style="--bx:${-i * 317}px"><a class="diario" href="#${esc(t.id)}" style="--r:${GIROS[i % GIROS.length]}" aria-label="Abrir ${esc(t.nombre)}">
     <div class="cab">${esc(t.nombre)}</div>
-    <div class="fecha"><span>${esc(fecha)}</span><span>${t.noticias.length} noticias</span></div>
+    <div class="fecha"><span>${esc(fecha)}</span><span>${(k => k ? `${k} sin leer` : 'Todo leído')(t.noticias.filter(x => !esLeida(x)).length)}</span></div>
     ${n ? `${img(t.noticias.find(x => x.imagen)?.imagen, '')}<h3>${esc(n.titulo)}</h3>` : '<h3>Sin noticias todavía</h3>'}
     <div class="txt"></div></a></div>`;
 };
@@ -193,8 +212,10 @@ function pintar() {
     `<a href="#${esc(t.id)}" role="tab"${t === tema ? ' aria-current="page" aria-selected="true"' : ''}>${esc(t.nombre)}</a>`).join('');
   const q = $('q').value.trim().toLowerCase();
   const lista = tema.noticias.filter(n => !q || (n.titulo + ' ' + n.resumen + ' ' + n.fuente + ' ' + (n.titulo_original || '')).toLowerCase().includes(q));
-  const conImagen = q ? -1 : lista.findIndex(n => n.imagen);
-  const iPortada = q ? -1 : (conImagen >= 0 && conImagen < 5 ? conImagen : 0);
+  // Portada: la primera noticia sin leer (mejor si tiene foto)
+  const noLeida = lista.findIndex(n => !esLeida(n));
+  const conImagen = lista.findIndex((n, i) => n.imagen && !esLeida(n) && i < noLeida + 5);
+  const iPortada = q ? -1 : (conImagen >= 0 ? conImagen : Math.max(noLeida, 0));
   $('lead').innerHTML = iPortada >= 0 && lista[iPortada] ? portada(lista[iPortada]) : '';
   $('grid').innerHTML = lista.filter((_, i) => i !== iPortada).map(tarjeta).join('');
   $('empty').hidden = lista.length > 0;
@@ -202,6 +223,21 @@ function pintar() {
 }
 
 $('q').addEventListener('input', pintar);
+
+// Al abrir una noticia se apunta como leída; se ve marcada al volver a la web
+$('lector').addEventListener('click', e => {
+  const quitar = e.target.closest('[data-noleer]');
+  if (quitar) { delete leidas[quitar.dataset.noleer]; guardarLeidas(); pintar(); return; }
+  const a = e.target.closest('article a[href]');
+  if (!a) return;
+  leidas[a.getAttribute('href')] = Date.now();
+  guardarLeidas();
+  pendientePintar = true;
+});
+const alVolver = () => { if (pendientePintar && document.visibilityState === 'visible') { pendientePintar = false; pintar(); } };
+document.addEventListener('visibilitychange', alVolver);
+addEventListener('focus', alVolver);
+addEventListener('pageshow', alVolver);
 addEventListener('hashchange', () => { $('q').value = ''; pintar(); scrollTo(0, 0); });
 
 // App instalable
