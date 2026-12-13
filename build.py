@@ -5,6 +5,7 @@ Uso: python build.py [carpeta_salida]
 import calendar
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -78,6 +79,7 @@ def leer_fuente(url, contenido=None):
     datos = feedparser.parse(contenido if contenido is not None else descargar(url))
     nombre_fuente = limpiar(datos.feed.get("title", "")) or urllib.parse.urlparse(url).netloc
     es_google = "news.google.com" in url
+    idioma_fuente = (datos.feed.get("language") or "").split("-")[0].lower() or None
     noticias = []
     for e in datos.entries:
         titulo = limpiar(e.get("title"))
@@ -100,6 +102,7 @@ def leer_fuente(url, contenido=None):
             "fuente": fuente,
             "fecha": fecha_de(e),
             "imagen": imagen_de(e),
+            "idioma_fuente": idioma_fuente,
         })
     return noticias
 
@@ -107,12 +110,14 @@ def leer_fuente(url, contenido=None):
 # ---------- Traducción ----------
 
 class Traductor:
-    """Traduce al español. Usa primero el traductor gratuito de Microsoft (el de Edge),
-    que acepta lotes, y si falla el de Google. Guarda una caché para no repetir
-    traducciones entre ejecuciones. Si todo falla, deja el texto original."""
+    """Traduce al español probando varios servicios por orden. Guarda una caché
+    para no repetir traducciones entre ejecuciones. Si todo falla, deja el original.
 
-    MS_AUTH = "https://edge.microsoft.com/translate/auth"
-    MS_URL = "https://api-edge.cognitive.microsofttranslator.com/translate?to=es&api-version=3.0"
+    - DeepL, si existe la variable de entorno DEEPL_KEY (gratis hasta 500.000 caracteres/mes).
+    - MyMemory, gratuito y sin clave (usa el idioma que declara cada fuente).
+    - Google Translate gratuito (suele bloquear a GitHub Actions).
+    """
+
     G_URL = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q="
     LOTE = 40
 
@@ -124,23 +129,40 @@ class Traductor:
                 self.cache = {k: tuple(v) for k, v in json.loads(self.cache_path.read_text("utf-8")).items()}
             except Exception:
                 self.cache = {}
-        self.servicios = servicios if servicios is not None else [self._microsoft, self._google]
-        self._token = None
+        if servicios is None:
+            servicios = ([self._deepl] if os.environ.get("DEEPL_KEY") else []) + [self._mymemory, self._google]
+        self.servicios = servicios
         self.fallos = 0
 
-    # Cada servicio recibe una lista de textos y devuelve [(traducción, idioma), ...]
-    def _microsoft(self, textos):
-        if not self._token:
-            self._token = descargar(self.MS_AUTH).decode().strip()
-        cuerpo = json.dumps([{"Text": t[:4000]} for t in textos]).encode()
-        req = urllib.request.Request(self.MS_URL, data=cuerpo, headers={
-            "Authorization": "Bearer " + self._token,
-            "Content-Type": "application/json", "User-Agent": AGENTE})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            res = json.loads(r.read())
-        return [(x["translations"][0]["text"], x.get("detectedLanguage", {}).get("language")) for x in res]
+    # Cada servicio recibe (textos, pistas) y devuelve [(traducción, idioma), ...]
+    # pistas: {texto: idioma declarado por la fuente o None}
+    def _deepl(self, textos, pistas):
+        clave = os.environ["DEEPL_KEY"].strip()
+        host = "api-free.deepl.com" if clave.endswith(":fx") else "api.deepl.com"
+        cuerpo = json.dumps({"text": [t[:4000] for t in textos], "target_lang": "ES"}).encode()
+        req = urllib.request.Request(f"https://{host}/v2/translate", data=cuerpo, headers={
+            "Authorization": "DeepL-Auth-Key " + clave, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            res = json.loads(r.read())["translations"]
+        return [(x["text"], x.get("detected_source_language", "").lower() or None) for x in res]
 
-    def _google(self, textos):
+    def _mymemory(self, textos, pistas):
+        out = []
+        for t in textos:
+            origen = pistas.get(t) or "en"
+            if origen == "es":
+                out.append((t, "es"))
+                continue
+            url = ("https://api.mymemory.translated.net/get?q=" + urllib.parse.quote(t[:480])
+                   + "&langpair=" + urllib.parse.quote(f"{origen}|es"))
+            res = json.loads(descargar(url))
+            if int(res.get("responseStatus", 0)) != 200:
+                raise RuntimeError(res.get("responseDetails") or res.get("responseStatus"))
+            out.append((html.unescape(res["responseData"]["translatedText"]) or t, origen))
+            time.sleep(0.3)
+        return out
+
+    def _google(self, textos, pistas):
         out = []
         for t in textos:
             res = json.loads(descargar(self.G_URL + urllib.parse.quote(t[:4500])))
@@ -148,14 +170,15 @@ class Traductor:
             time.sleep(0.2)
         return out
 
-    def lote(self, textos):
+    def lote(self, textos, pistas=None):
         """Traduce varios textos. Devuelve {texto: (traducción, idioma)}."""
+        pistas = pistas or {}
         pendientes = [t for t in dict.fromkeys(textos) if t and t not in self.cache]
         for i in range(0, len(pendientes), self.LOTE):
             trozo = pendientes[i:i + self.LOTE]
             for servicio in self.servicios:
                 try:
-                    res = servicio(trozo)
+                    res = servicio(trozo, pistas)
                     if len(res) != len(trozo):
                         raise ValueError("respuesta incompleta")
                     for t, r in zip(trozo, res):
@@ -182,9 +205,14 @@ class Traductor:
 
 def traducir_todas(noticias, traductor):
     textos = [n["titulo"] for n in noticias] + [n["resumen"] for n in noticias if n["resumen"]]
-    trad = traductor.lote(textos)
+    pistas = {}
+    for n in noticias:
+        pistas[n["titulo"]] = pistas[n["resumen"]] = n.get("idioma_fuente")
+    trad = traductor.lote(textos, pistas)
     for n in noticias:
         titulo, idioma = trad[n["titulo"]]
+        idioma = idioma or n.pop("idioma_fuente", None)
+        n.pop("idioma_fuente", None)
         n["idioma"] = idioma or "?"
         if idioma and idioma != "es":
             n["titulo_original"] = n["titulo"]

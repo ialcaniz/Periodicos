@@ -36,6 +36,8 @@ jobs:
           key: traducciones-${{ github.run_id }}
           restore-keys: traducciones-
       - run: python build.py site
+        env:
+          DEEPL_KEY: ${{ secrets.DEEPL_KEY }}   # opcional
       - uses: actions/cache/save@v4
         if: always()
         with:

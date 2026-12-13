@@ -27,7 +27,7 @@ DICC = {"Crew Prepares for Spacewalk": "La tripulación se prepara para una cami
         "Older news": "Noticias antiguas"}
 
 
-def falso(textos):
+def falso(textos, pistas=None):
     return [(DICC[t], "en") if t in DICC else (t, "es") for t in textos]
 
 
@@ -73,7 +73,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(len(t["noticias"]), 1)
 
     def test_traduccion_falla_deja_original(self):
-        def roto(textos):
+        def roto(textos, pistas=None):
             raise OSError("sin red")
         tr = build.Traductor(servicios=[roto])
         self.assertEqual(tr("Hello"), ("Hello", None))
@@ -83,10 +83,10 @@ class Pruebas(unittest.TestCase):
         import tempfile
         llamadas = []
 
-        def roto(textos):
+        def roto(textos, pistas=None):
             raise OSError("429")
 
-        def bueno(textos):
+        def bueno(textos, pistas=None):
             llamadas.append(len(textos))
             return falso(textos)
         with tempfile.TemporaryDirectory() as d:
