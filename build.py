@@ -230,15 +230,22 @@ def clave(titulo):
 
 def construir_tema(tema, leer=leer_fuente, traductor=None, log=log):
     traductor = traductor or Traductor()
-    urls = list(tema.get("fuentes") or [])
+    # Cada fuente puede ser una dirección o {url, nombre, prefijo}
+    fuentes = [f if isinstance(f, dict) else {"url": f} for f in tema.get("fuentes") or []]
     for consulta in tema.get("buscar") or []:
-        urls += urls_google_noticias(consulta)
+        fuentes += [{"url": u} for u in urls_google_noticias(consulta)]
     filtro = [f.lower() for f in tema.get("filtro") or []]
 
     vistas, noticias = set(), []
-    for url in urls:
+    for fuente in fuentes:
+        url = fuente["url"]
         try:
             lote = leer(url)
+            for n in lote:
+                if fuente.get("nombre"):
+                    n["fuente"] = fuente["nombre"]
+                if fuente.get("prefijo"):
+                    n["titulo"] = f'{fuente["prefijo"]} {n["titulo"]}'
             log(f"  {len(lote):3d} de {url}")
         except Exception as ex:
             log(f"  ! fallo en {url}: {ex}")

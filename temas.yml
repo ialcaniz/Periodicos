@@ -14,3 +14,17 @@ temas:
       - https://www.nasa.gov/blogs/spacestation/feed/
       - https://www.esa.int/rssfeed/HSF
     filtro: []
+
+  - id: claude
+    nombre: Novedades Claude
+    buscar:
+      - 'Anthropic Claude'
+    fuentes:
+      - url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml
+        nombre: Anthropic
+      - url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_claude.xml
+        nombre: Blog de Claude
+      - url: https://github.com/anthropics/claude-code/releases.atom
+        nombre: Claude Code
+        prefijo: 'Nueva versión de Claude Code:'
+    filtro: [claude, anthropic]
