@@ -3,6 +3,7 @@
 Uso: python build.py [carpeta_salida]
 """
 import calendar
+import hashlib
 import html
 import json
 import os
@@ -286,6 +287,14 @@ def anteriores():
         return {}
 
 
+def poner_id(n):
+    """Id estable: no depende del enlace (Google Noticias da enlaces distintos
+    según la edición) ni de la traducción."""
+    base = clave(n.get("titulo_original") or n["titulo"]) + "|" + (n.get("fuente") or "").lower()
+    n["id"] = hashlib.sha1(base.encode()).hexdigest()[:12]
+    return n
+
+
 def mezclar(nuevas, viejas, dias=30):
     """Añade a las nuevas las anteriores que ya no aparecen, si son recientes."""
     limite = datetime.fromtimestamp(time.time() - dias * 86400, timezone.utc).isoformat()
@@ -294,6 +303,8 @@ def mezclar(nuevas, viejas, dias=30):
         if n["enlace"] in vistas or clave(n["titulo"]) in vistas or (n.get("fecha") or "") < limite:
             continue
         nuevas.append(n)
+    for n in nuevas:
+        poner_id(n)
     nuevas.sort(key=lambda n: n.get("fecha") or "", reverse=True)
     return nuevas[:MAX_POR_TEMA]
 

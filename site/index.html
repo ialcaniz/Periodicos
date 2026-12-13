@@ -176,13 +176,14 @@ const hace = iso => {
 // Noticias leídas (se guardan en este navegador)
 const CLAVE_LEIDAS = 'periodicos.leidas';
 let leidas = {};
-try { leidas = JSON.parse(localStorage.getItem(CLAVE_LEIDAS)) || {}; } catch (e) {}
+const cargarLeidas = () => { try { leidas = JSON.parse(localStorage.getItem(CLAVE_LEIDAS)) || {}; } catch (e) {} };
+cargarLeidas();
 const guardarLeidas = () => {
   const limite = Date.now() - 60 * 864e5;  // olvida las de hace más de 60 días
   for (const k in leidas) if (leidas[k] < limite) delete leidas[k];
   try { localStorage.setItem(CLAVE_LEIDAS, JSON.stringify(leidas)); } catch (e) {}
 };
-const esLeida = n => !!leidas[n.enlace];
+const esLeida = n => !!(leidas[n.id] || leidas[n.enlace]);
 let pendientePintar = false;
 
 const meta = n => `<div class="meta"><b>${esc(n.fuente)}</b><span>${esc(hace(n.fecha))}</span>${
@@ -191,15 +192,15 @@ const meta = n => `<div class="meta"><b>${esc(n.fuente)}</b><span>${esc(hace(n.f
 
 const img = (src, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 
-const tarjeta = n => `<article${esLeida(n) ? ' class="leida"' : ''}><a href="${esc(n.enlace)}" target="_blank" rel="noopener">
+const tarjeta = n => `<article${esLeida(n) ? ' class="leida"' : ''}><a data-id="${esc(n.id || '')}" href="${esc(n.enlace)}" target="_blank" rel="noopener">
   ${img(n.imagen, 'thumb')}${meta(n)}<h3>${esc(n.titulo)}</h3>
   ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
-  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</article>`;
+  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.id || '')}" data-enlace="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</article>`;
 
 const portada = n => `<article class="lead${esLeida(n) ? ' leida' : ''}">${n.imagen ? img(n.imagen, '') : ''}
-  <div${n.imagen ? '' : ' style="grid-column:1/-1"'}><a href="${esc(n.enlace)}" target="_blank" rel="noopener">${meta(n)}<h2>${esc(n.titulo)}</h2>
+  <div${n.imagen ? '' : ' style="grid-column:1/-1"'}><a data-id="${esc(n.id || '')}" href="${esc(n.enlace)}" target="_blank" rel="noopener">${meta(n)}<h2>${esc(n.titulo)}</h2>
   ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
-  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</div></article>`;
+  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.id || '')}" data-enlace="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</div></article>`;
 
 const EDITAR = 'https://github.com/ialcaniz/Periodicos/edit/main/temas.yml';
 const GIROS = ['-3deg','2deg','-1.5deg','3deg','-2.5deg','1deg'];
@@ -272,10 +273,10 @@ $('orden').addEventListener('change', () => {
 // Al abrir una noticia se apunta como leída; se ve marcada al volver a la web
 $('lector').addEventListener('click', e => {
   const quitar = e.target.closest('[data-noleer]');
-  if (quitar) { delete leidas[quitar.dataset.noleer]; guardarLeidas(); pintar(); return; }
+  if (quitar) { delete leidas[quitar.dataset.noleer]; delete leidas[quitar.dataset.enlace]; guardarLeidas(); pintar(); return; }
   const a = e.target.closest('article a[href]');
   if (!a) return;
-  leidas[a.getAttribute('href')] = Date.now();
+  leidas[a.dataset.id || a.getAttribute('href')] = Date.now();
   guardarLeidas();
   pendientePintar = true;
 });

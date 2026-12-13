@@ -1,5 +1,5 @@
 // Guarda la web y las últimas noticias para poder abrirla sin conexión.
-const CACHE = 'periodicos-v7';
+const CACHE = 'periodicos-v8';
 const BASE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

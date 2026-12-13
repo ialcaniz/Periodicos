@@ -107,6 +107,12 @@ class Pruebas(unittest.TestCase):
                   {"titulo": "C", "enlace": "c", "fecha": "2000-01-01"}]
         r = build.mezclar(nuevas, viejas)
         self.assertEqual([n["enlace"] for n in r], ["a", "b"])
+        self.assertTrue(all(len(n["id"]) == 12 for n in r))
+
+    def test_id_estable_aunque_cambie_el_enlace(self):
+        a = build.poner_id({"titulo": "Hola", "titulo_original": "Hello", "fuente": "X", "enlace": "1"})
+        b = build.poner_id({"titulo": "Hola!", "titulo_original": "Hello", "fuente": "X", "enlace": "2"})
+        self.assertEqual(a["id"], b["id"])
 
 
 if __name__ == "__main__":
