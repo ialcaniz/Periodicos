@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Periódicos</title>
+<meta name="description" content="Noticias de los temas elegidos, reunidas de varios periódicos y traducidas al español.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--soft:light-dark(#5d5a66,#a5a3b4);--line:light-dark(#e3e2ea,#262838);--acc:light-dark(#1d2bd8,#8c95ff);--chip:light-dark(#eef0ff,#1b1e3a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+header,main,footer{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}
+header{padding-top:28px;padding-bottom:12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;border-bottom:3px solid var(--ink)}
+h1{font:600 clamp(36px,6vw,52px)/1.05 Spectral,Georgia,serif;margin:0;letter-spacing:-.01em}
+#upd{color:var(--soft);font-size:14px}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .in{max-width:1240px;margin:0 auto;padding:8px clamp(16px,4vw,40px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#tabs{display:flex;gap:6px;overflow-x:auto;flex:1 1 300px}
+#tabs a{flex:none;text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:500;font-size:15px;min-height:44px;display:flex;align-items:center}
+#tabs a[aria-current]{background:var(--acc);color:#fff}
+#q{font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);min-height:44px;flex:0 1 260px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{padding-top:28px;padding-bottom:48px}
+.lead{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center;padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:28px}
+.lead img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;background:var(--chip)}
+.lead h2{font:600 clamp(28px,3.6vw,42px)/1.08 Spectral,Georgia,serif;margin:8px 0 12px}
+.lead p{font-size:17px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:28px 32px}
+article h3{font:600 21px/1.2 Spectral,Georgia,serif;margin:6px 0 8px}
+article a{text-decoration:none}
+article a:hover h2,article a:hover h3{color:var(--acc)}
+article p{margin:0;color:var(--soft);font-size:15px}
+article .thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:8px;background:var(--chip)}
+.meta{font-size:13px;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.meta b{color:var(--ink);font-weight:600}
+.tr{background:var(--chip);color:var(--acc);border-radius:4px;padding:1px 7px;font-weight:500}
+.orig{font-size:13px;color:var(--soft);margin-top:6px;font-style:italic}
+#empty{color:var(--soft);font-size:17px}
+footer{color:var(--soft);font-size:14px;padding-bottom:40px}
+@media(max-width:760px){.lead{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){article a h2,article a h3{transition:color .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Periódicos</h1>
+  <span id="upd">Cargando noticias…</span>
+</header>
+<nav><div class="in">
+  <div id="tabs" role="tablist" aria-label="Temas"></div>
+  <input id="q" type="search" placeholder="Buscar en este tema" aria-label="Buscar en este tema">
+</div></nav>
+<main>
+  <div id="lead"></div>
+  <div id="grid" class="grid"></div>
+  <p id="empty" hidden>No hay noticias que coincidan.</p>
+</main>
+<footer>Noticias reunidas de varios periódicos y traducidas automáticamente al español. Cada titular enlaza a la noticia original.</footer>
+<script>
+{
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IDIOMAS = {en:'inglés',fr:'francés',de:'alemán',it:'italiano',pt:'portugués',ru:'ruso',ja:'japonés',zh:'chino','zh-CN':'chino',ca:'catalán',nl:'neerlandés',ko:'coreano',ar:'árabe',uk:'ucraniano',pl:'polaco'};
+const $ = id => document.getElementById(id);
+let datos = null;
+
+const hace = iso => {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 60) return `hace ${Math.max(m,1)} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
+  return new Date(iso).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'});
+};
+
+const meta = n => `<div class="meta"><b>${esc(n.fuente)}</b><span>${esc(hace(n.fecha))}</span>${
+  n.idioma && n.idioma !== 'es' && n.idioma !== '?' ? `<span class="tr">Traducido del ${esc(IDIOMAS[n.idioma] || n.idioma)}</span>` : ''}</div>`;
+
+const img = (src, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+
+const tarjeta = n => `<article><a href="${esc(n.enlace)}" target="_blank" rel="noopener">
+  ${img(n.imagen, 'thumb')}${meta(n)}<h3>${esc(n.titulo)}</h3>
+  ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
+  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}</article>`;
+
+const portada = n => `<article class="lead">${n.imagen ? img(n.imagen, '') : ''}
+  <div${n.imagen ? '' : ' style="grid-column:1/-1"'}><a href="${esc(n.enlace)}" target="_blank" rel="noopener">${meta(n)}<h2>${esc(n.titulo)}</h2>
+  ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
+  ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}</div></article>`;
+
+function temaActual() {
+  const id = location.hash.slice(1);
+  return datos.temas.find(t => t.id === id) || datos.temas[0];
+}
+
+function pintar() {
+  if (!datos) return;
+  const tema = temaActual();
+  $('tabs').innerHTML = datos.temas.map(t =>
+    `<a href="#${esc(t.id)}" role="tab"${t === tema ? ' aria-current="page" aria-selected="true"' : ''}>${esc(t.nombre)}</a>`).join('');
+  const q = $('q').value.trim().toLowerCase();
+  const lista = tema.noticias.filter(n => !q || (n.titulo + ' ' + n.resumen + ' ' + n.fuente + ' ' + (n.titulo_original || '')).toLowerCase().includes(q));
+  const conImagen = q ? -1 : lista.findIndex(n => n.imagen);
+  const iPortada = q ? -1 : (conImagen >= 0 && conImagen < 5 ? conImagen : 0);
+  $('lead').innerHTML = iPortada >= 0 && lista[iPortada] ? portada(lista[iPortada]) : '';
+  $('grid').innerHTML = lista.filter((_, i) => i !== iPortada).map(tarjeta).join('');
+  $('empty').hidden = lista.length > 0;
+  document.title = `${tema.nombre} · Periódicos`;
+}
+
+$('q').addEventListener('input', pintar);
+addEventListener('hashchange', () => { $('q').value = ''; pintar(); scrollTo(0, 0); });
+
+fetch('noticias.json', {cache: 'no-cache'})
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => {
+    datos = d;
+    const f = new Date(d.actualizado);
+    $('upd').textContent = 'Actualizado ' + f.toLocaleString('es-ES', {weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'});
+    pintar();
+  })
+  .catch(() => { $('upd').textContent = 'No se han podido cargar las noticias.'; });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Temas de la web. Para añadir uno, copia un bloque y cambia nombre, id y fuentes.
+# - id: identificador corto, sin espacios ni tildes (se usa en el enlace, p. ej. #iss)
+# - buscar: (opcional) búsquedas en Google Noticias; se crean fuentes en español e inglés
+# - fuentes: (opcional) direcciones RSS o Atom de periódicos o blogs
+# - filtro: (opcional) solo se guardan noticias cuyo título o resumen contenga alguna de estas palabras
+
+temas:
+  - id: iss
+    nombre: Estación Espacial Internacional
+    buscar:
+      - '"Estación Espacial Internacional"'
+      - '"International Space Station"'
+    fuentes:
+      - https://www.nasa.gov/blogs/spacestation/feed/
+      - https://www.esa.int/rssfeed/HSF
+    filtro: []
