@@ -20,6 +20,7 @@ import yaml
 
 RAIZ = Path(__file__).parent
 MAX_POR_TEMA = 80
+DIAS = 7  # solo noticias de la última semana
 MAX_RESUMEN = 400
 AGENTE = "Mozilla/5.0 (compatible; periodicos-bot/1.0)"
 EDICIONES = [("es", "ES", "ES:es"), ("en-US", "US", "US:en")]
@@ -32,7 +33,7 @@ def log(*a):
 # ---------- Fuentes ----------
 
 def urls_google_noticias(consulta):
-    q = urllib.parse.quote(f"{consulta} when:30d")
+    q = urllib.parse.quote(f"{consulta} when:{DIAS}d")
     return [
         f"https://news.google.com/rss/search?q={q}&hl={hl}&gl={gl}&ceid={ceid}"
         for hl, gl, ceid in EDICIONES
@@ -292,6 +293,8 @@ def construir_tema(tema, leer=leer_fuente, traductor=None, log=log):
             vistas.add(k)
             noticias.append(n)
 
+    limite = datetime.fromtimestamp(time.time() - DIAS * 86400, timezone.utc).isoformat()
+    noticias = [n for n in noticias if (n["fecha"] or "9") >= limite]
     noticias.sort(key=lambda n: n["fecha"] or "", reverse=True)
     noticias = noticias[:MAX_POR_TEMA]
     traducir_todas(noticias, traductor)
@@ -327,7 +330,7 @@ def poner_id(n):
     return n
 
 
-def mezclar(nuevas, viejas, dias=30):
+def mezclar(nuevas, viejas, dias=DIAS):
     """Añade a las nuevas las anteriores que ya no aparecen, si son recientes."""
     limite = datetime.fromtimestamp(time.time() - dias * 86400, timezone.utc).isoformat()
     vistas = {n["enlace"] for n in nuevas} | {clave(n["titulo"]) for n in nuevas}

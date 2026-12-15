@@ -32,6 +32,9 @@ def falso(textos, pistas=None):
 
 
 class Pruebas(unittest.TestCase):
+    def setUp(self):
+        build.DIAS = 100000  # las noticias de prueba tienen fechas fijas
+
     def test_leer_rss(self):
         n = build.leer_fuente("https://x.test/feed", RSS)
         self.assertEqual(len(n), 2)

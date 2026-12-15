@@ -1,0 +1,33 @@
+name: Relevo horario
+
+# GitHub retrasa o se salta muchas ejecuciones programadas (schedule).
+# Este flujo hace de reloj: espera ~1 hora, lanza "Actualizar noticias" y se
+# vuelve a lanzar a sí mismo. Si la cadena se corta, el schedule la reanuda.
+# (En repositorios públicos los minutos de Actions son gratuitos.)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 */3 * * *"
+
+permissions:
+  actions: write
+
+concurrency:
+  group: relevo
+  cancel-in-progress: true   # siempre queda un único reloj en marcha
+
+jobs:
+  reloj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Esperar una hora
+        run: sleep 3300
+      - name: Actualizar noticias y relanzar el reloj
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run actualizar.yml --ref main
+          gh workflow run relevo.yml --ref main
