@@ -35,8 +35,6 @@ nav .in{max-width:1240px;margin:0 auto;padding:8px clamp(16px,4vw,40px);display:
 #tabs{display:flex;gap:6px;overflow-x:auto;flex:1 1 300px}
 #tabs a{flex:none;text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:500;font-size:15px;min-height:44px;display:flex;align-items:center}
 #tabs a[aria-current]{background:var(--acc);color:#fff}
-#opc-brave{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px;flex:none;cursor:pointer}
-#opc-brave input{width:20px;height:20px;accent-color:#b52f2b}
 #orden{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);min-height:44px;flex:none}
 #q{font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);min-height:44px;flex:0 1 260px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -168,7 +166,6 @@ footer{color:var(--soft);font-size:14px;padding-bottom:40px}
     <option value="primero">No leídas primero</option>
     <option value="solo">Solo no leídas</option>
   </select>
-  <label id="opc-brave" hidden><input id="brave" type="checkbox" checked> Abrir en Brave</label>
   <input id="q" type="search" placeholder="Buscar en este tema" aria-label="Buscar en este tema">
 </div></nav>
 <main id="lector">
@@ -208,19 +205,30 @@ const guardarLeidas = () => {
 const esLeida = n => !!(leidas[n.id] || leidas[n.enlace]);
 let pendientePintar = false;
 
+// En Android los enlaces abren directamente Brave (intent con su paquete); si no está, el navegador normal
+const ANDROID = /android/i.test(navigator.userAgent);
+const abrir = url => {
+  if (!ANDROID || !/^https?:/.test(url)) return url;
+  try {
+    const u = new URL(url);
+    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.brave.browser;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+  } catch (e) { return url; }
+};
+const destino = ANDROID ? '' : ' target="_blank" rel="noopener"';
+
 const meta = n => `<div class="meta"><b>${esc(n.fuente)}</b><span>${esc(hace(n.fecha))}</span>${
   esLeida(n) ? '<span class="leidab">✓ Leída</span>' : ''}${
   n.idioma && n.idioma !== 'es' && n.idioma !== '?' ? `<span class="tr">Traducido del ${esc(IDIOMAS[n.idioma] || n.idioma)}</span>` : ''}</div>`;
 
 const img = (src, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 
-const tarjeta = n => `<article${esLeida(n) ? ' class="leida"' : ''}><a data-id="${esc(n.id || '')}" href="${esc(n.enlace)}" target="_blank" rel="noopener">
+const tarjeta = n => `<article${esLeida(n) ? ' class="leida"' : ''}><a data-id="${esc(n.id || '')}" href="${esc(abrir(n.enlace))}"${destino}>
   ${img(n.imagen, 'thumb')}${meta(n)}<h3>${esc(n.titulo)}</h3>
   ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
   ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.id || '')}" data-enlace="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</article>`;
 
 const portada = n => `<article class="lead${esLeida(n) ? ' leida' : ''}">${n.imagen ? img(n.imagen, '') : ''}
-  <div${n.imagen ? '' : ' style="grid-column:1/-1"'}><a data-id="${esc(n.id || '')}" href="${esc(n.enlace)}" target="_blank" rel="noopener">${meta(n)}<h2>${esc(n.titulo)}</h2>
+  <div${n.imagen ? '' : ' style="grid-column:1/-1"'}><a data-id="${esc(n.id || '')}" href="${esc(abrir(n.enlace))}"${destino}>${meta(n)}<h2>${esc(n.titulo)}</h2>
   ${n.resumen ? `<p>${esc(n.resumen)}</p>` : ''}</a>
   ${n.titulo_original ? `<div class="orig">${esc(n.titulo_original)}</div>` : ''}${esLeida(n) ? `<button class="noleer" data-noleer="${esc(n.id || '')}" data-enlace="${esc(n.enlace)}">Marcar como no leída</button>` : ''}</div></article>`;
 
@@ -297,12 +305,7 @@ function pintar() {
 }
 
 $('q').addEventListener('input', pintar);
-const ANDROID = /android/i.test(navigator.userAgent);
-if (ANDROID) {
-  $('opc-brave').hidden = false;
-  try { $('brave').checked = localStorage.getItem('periodicos.brave') !== 'no'; } catch (e) {}
-  $('brave').addEventListener('change', () => { try { localStorage.setItem('periodicos.brave', $('brave').checked ? 'si' : 'no'); } catch (e) {} });
-}
+
 try { const o = localStorage.getItem('periodicos.orden'); if (o) $('orden').value = o; } catch (e) {}
 $('orden').addEventListener('change', () => {
   try { localStorage.setItem('periodicos.orden', $('orden').value); } catch (e) {}
@@ -318,12 +321,6 @@ $('lector').addEventListener('click', e => {
   leidas[a.dataset.id || a.getAttribute('href')] = Date.now();
   guardarLeidas();
   pendientePintar = true;
-  // En Android, abrir la noticia en Brave (si no está instalado, se abre normal)
-  if (ANDROID && $('brave').checked && /^https?:/.test(a.href)) {
-    e.preventDefault();
-    const u = new URL(a.href);
-    location.href = `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=${u.protocol.slice(0, -1)};package=com.brave.browser;S.browser_fallback_url=${encodeURIComponent(a.href)};end`;
-  }
 });
 const alVolver = () => { if (pendientePintar && document.visibilityState === 'visible') { pendientePintar = false; pintar(); } };
 document.addEventListener('visibilitychange', alVolver);
